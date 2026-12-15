@@ -24,6 +24,7 @@ PYTHON_VENV_NAME=".venv"
 PYTHON_VENV_NAMES=($PYTHON_VENV_NAME venv)
 PYTHON_AUTO_VRUN=true
 
+zstyle ':omz:update' mode disabled
 zstyle ':omz:plugins:alias-finder' autoload yes
 zstyle ':omz:plugins:alias-finder' exact yes
 
