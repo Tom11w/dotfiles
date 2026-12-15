@@ -35,41 +35,15 @@ plugins=(
     python
 )
 
-# PATH is pinned BEFORE oh-my-zsh: its python plugin auto-activates a .venv at
-# startup and saves PATH for deactivate. Saved before these pins, leaving the
-# venv restores path_helper's order (Intel brew first) — seen 2026-09-24.
+# PATH must be final before oh-my-zsh: its python plugin saves PATH when it activates a .venv
 typeset -U path  # keep PATH deduped when this file is re-sourced
 
 if [[ $OSTYPE == darwin* && -n $BREW_PREFIX ]]; then
-    # This mac carries a second, Intel brew in /usr/local for universal builds.
-    # path_helper lists /usr/local/bin FIRST, so without this the Intel brew
-    # wins a bare `brew`. Pin the native one ahead of it.
-    path=("$BREW_PREFIX/bin" "$BREW_PREFIX/sbin" $path)
-    # keg-only llvm must beat Apple's clang; path_helper demoted it too
-    [[ -d $BREW_PREFIX/opt/llvm/bin ]] && path=("$BREW_PREFIX/opt/llvm/bin" $path)
-    # keg-only ruby must beat Apple's 2.6 in /usr/bin, which macOS owns and gem can't update
-    [[ -d $BREW_PREFIX/opt/ruby/bin ]] && path=("$BREW_PREFIX/opt/ruby/bin" $path)
-
     # brew's repository dir is NOT its prefix on Intel, so ask brew itself
     cnf="$($BREW_PREFIX/bin/brew --repository)/Library/Homebrew/command-not-found/handler.sh"
     [[ -f $cnf ]] && source $cnf
     unset cnf
-
-    export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"   # common sets it once moved
-    [[ -s $BREW_PREFIX/opt/nvm/nvm.sh ]] && source $BREW_PREFIX/opt/nvm/nvm.sh
-    [[ -s $BREW_PREFIX/opt/nvm/etc/bash_completion.d/nvm ]] && source $BREW_PREFIX/opt/nvm/etc/bash_completion.d/nvm
 fi
-
-# macOS path_helper (/etc/zprofile) rebuilds PATH *after* .zshenv has run,
-# demoting these behind brew's copies. Re-assert them here, where nothing else
-# reorders. `typeset -U path` moves an existing entry rather than duplicating.
-# Keep this list in sync with the prepend loop in ~/.config/shell/common.
-# cargo's bin as well: a brew rust (a build dependency of many formulae) puts its own cargo in
-# brew's bin, which path_helper lists first; rustup's must win for development. MacPorts too,
-# which path_helper would put behind /usr/bin's older git, perl and unzip
-for d in /opt/local/sbin /opt/local/bin "${CARGO_HOME:-$HOME/.cargo}/bin" "${JENV_ROOT:-$HOME/.jenv}/bin" "$PNPM_HOME" "${PNPM_HOME:+$PNPM_HOME/bin}" "$HOME/google-cloud-sdk/bin" "$HOME/.local/bin"; do
-    [[ -d $d ]] && path=("$d" $path)
-done
 
 source $ZSH/oh-my-zsh.sh
 
@@ -78,7 +52,7 @@ source $ZSH/custom/themes/powerlevel10k/powerlevel10k.zsh-theme
 [[ ! -f $ZDOTDIR/p10k.zsh ]] || source $ZDOTDIR/p10k.zsh
 
 
-# gcloud completion (PATH is handled portably in .shell_common)
+# gcloud completion
 [[ -f "$HOME/google-cloud-sdk/completion.zsh.inc" ]] && source "$HOME/google-cloud-sdk/completion.zsh.inc"
 
 # `config` completes as git, but its work tree is all of $HOME. So for that repo:
@@ -107,6 +81,7 @@ if [[ -n $TERMUX_VERSION ]]; then
     ZSH_PLUGIN_DIR="$ZSH/custom/plugins"
 elif [[ $OSTYPE == darwin* ]]; then
     ZSH_PLUGIN_DIR="$BREW_PREFIX/share"
+    [[ -d /opt/local/share/zsh-autosuggestions ]] && ZSH_PLUGIN_DIR=/opt/local/share   # MacPorts
 else
     ZSH_PLUGIN_DIR="/usr/share"
 fi

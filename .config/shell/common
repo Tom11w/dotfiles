@@ -101,9 +101,7 @@ done
 [ "$_os" = Linux ] && [ -n "$BREW_PREFIX" ] && [ -z "$HOMEBREW_PREFIX" ] &&
     eval "$("$BREW_PREFIX/bin/brew" shellenv)"
 
-# Native brew first. A mac can carry a second, Intel brew in /usr/local for universal builds,
-# and path_helper lists /usr/local/bin FIRST. zsh re-does this in .zshrc: .zshenv runs
-# before path_helper, bash's doesn't.
+# Native brew first: a second, Intel brew in /usr/local (for universal builds) would otherwise win
 if [ -n "$BREW_PREFIX" ]; then
     path_front "$BREW_PREFIX/sbin"
     path_front "$BREW_PREFIX/bin"
@@ -121,7 +119,7 @@ if [ "$_os" = Darwin ] && [ -n "$BREW_PREFIX" ]; then
 fi
 
 # pnpm's home is ~/Library on mac, the XDG data dir on Linux/WSL/termux
-for d in "$HOME/Library/pnpm" "${XDG_DATA_HOME:-$HOME/.local/share}/pnpm"; do
+for d in "$HOME/Library/pnpm" "$XDG_DATA_HOME/pnpm"; do
     [ -d "$d" ] && { export PNPM_HOME=$d; break; }
 done
 
@@ -133,22 +131,19 @@ for d in /opt/local/sbin /opt/local/bin "${CARGO_HOME:-$HOME/.cargo}/bin" "${JEN
     path_front "$d"
 done
 
-# Convenience tools, and rvm which asks to be last
-for d in "$HOME/.docker/bin" "$XDG_DATA_HOME/lmstudio/bin" "$HOME/.lmstudio/bin" "$HOME/.mtplx/bin" "${DOTNET_CLI_HOME:+$DOTNET_CLI_HOME/.dotnet/tools}" "$HOME/.rvm/bin"; do
+# Convenience tools, and rvm which asks to be last. ImageMagick 7 goes last so 6 (needed by
+# chafa) keeps convert & co.; oMLX writes its shims to ~/.omlx whatever its base path
+for d in "$HOME/.docker/bin" /opt/local/lib/ImageMagick7/bin "$XDG_DATA_HOME/lmstudio/bin" "$HOME/.lmstudio/bin" "$HOME/.mtplx/bin" "$HOME/.omlx/bin" "${DOTNET_CLI_HOME:+$DOTNET_CLI_HOME/.dotnet/tools}" "$HOME/.rvm/bin"; do
     [ -d "$d" ] || continue
     case ":$PATH:" in *":$d:"*) ;; *) PATH="$PATH:$d" ;; esac
 done
 export PATH
 
-# Locate jenv directly instead of via PATH: zsh reads .zshenv BEFORE
-# /etc/zprofile runs path_helper, so brew isn't on PATH yet at this point.
-# jenv also prepends its shims unguarded, so skip when they're already there.
+# jenv prepends its shims unguarded, so skip init when they're already there.
 case ":$PATH:" in
     *":${JENV_ROOT:-$HOME/.jenv}/shims:"*) path_front "${JENV_ROOT:-$HOME/.jenv}/shims" ;;
-    *) for j in "${JENV_ROOT:-$HOME/.jenv}/bin/jenv" "$BREW_PREFIX/bin/jenv"; do
-           [ -x "$j" ] && { eval "$("$j" init -)"; break; }
-       done ;;
+    *) command -v jenv >/dev/null && eval "$(jenv init -)" ;;
 esac
 
-unset _os b d e j p rest
+unset _os b d e p rest
 unset -f path_front
